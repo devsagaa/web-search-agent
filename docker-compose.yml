@@ -1,0 +1,37 @@
+version: '3.9'
+
+services:
+
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env                          # loads OPENAI_API_KEY, TAVILY_API_KEY, etc.
+    environment:
+      REDIS_URL: redis://redis:6379   # overrides any REDIS_URL in .env
+    depends_on:
+      redis:
+        condition: service_healthy    # wait for Redis to pass its healthcheck
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"                   # expose locally for debugging (remove in prod)
+    volumes:
+      - redis_data:/data              # persist cache across container restarts
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  redis_data:
